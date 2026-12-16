@@ -2,9 +2,9 @@
 
 > **Moodle Solver** — браузерное расширение для автоматического решения тестов Moodle 4.5 с помощью ИИ
 
-<video src="media/demo.mp4" controls width="100%"></video>
-
-[Смотреть демонстрацию](media/demo.mp4)
+<p align="center">
+  <img src="media/demo.gif" alt="Демонстрация работы Moodle Solver" width="100%">
+</p>
 
 ## 🚀 Возможности
 
