@@ -1,0 +1,35 @@
+name: ${COMPOSE_PROJECT_NAME:-moodle-solver}
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:16.16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-moodle}
+      POSTGRES_USER: ${DB_USER:-moodle}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-moodle}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  webserver:
+    image: ${MOODLE_PHP_IMAGE:-moodlehq/moodle-php-apache:8.3-bookworm}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:80"
+    volumes:
+      - ${MOODLE_DIR:-./moodle}:/var/www/html
+      - moodledata:/var/www/moodledata
+      - ./seed.php:/opt/moodle-solver/seed.php:ro
+      - ./php.custom.ini:/usr/local/etc/php/conf.d/zz-moodle-solver.ini:ro
+
+volumes:
+  moodledata:
+  dbdata:

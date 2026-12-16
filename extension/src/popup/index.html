@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Moodle Solver</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <h1>Moodle Solver</h1>
+      <p id="status" class="state">Проверяю настройки...</p>
+
+      <dl class="details">
+        <dt>Модель</dt>
+        <dd id="model">—</dd>
+        <dt>Сайт</dt>
+        <dd id="site">—</dd>
+      </dl>
+
+      <button id="open-options" class="primary" type="button">Открыть настройки</button>
+    </main>
+
+    <script type="module" src="./popup.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "moodle": "4.5.17+ (Build: 20261215)",
+  "moodle_commit": "6c9700dc",
+  "theme": "theme_adaptable 405.2.9",
+  "url": "http://127.0.0.1:8000",
+  "note": "Anonymized question markup captured from the local Moodle stand."
+}

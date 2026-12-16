@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-e2e/
+build/
+coverage/
+*.zip
+.playwright/
+playwright-report/
+test-results/
+.env
+.env.*
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

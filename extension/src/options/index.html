@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Настройки Moodle Solver</title>
+    <link rel="stylesheet" href="./options.css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <h1>Moodle Solver</h1>
+        <p class="subtitle">
+          Учебный помощник для подготовки к тестам: рекомендованный ответ и подробное объяснение хода решения.
+        </p>
+      </header>
+
+      <section class="card">
+        <h2>API</h2>
+        <p class="hint">OpenAI-совместимый API. Ключ хранится локально и не синхронизируется.</p>
+
+        <label class="field">
+          <span>Базовый URL API</span>
+          <input id="api-base-url" type="url" placeholder="https://api.openai.com/v1" autocomplete="off" />
+        </label>
+        <div class="row">
+          <button id="grant-api-access" class="secondary" type="button">Разрешить доступ к API</button>
+          <span id="api-permission-status" class="badge">Доступ к API: не задан</span>
+        </div>
+        <p class="hint">Без разрешения на домен API запросы к модели невозможны.</p>
+
+        <label class="field">
+          <span>Ключ API</span>
+          <input id="api-key" type="password" placeholder="Вставьте ключ (сохранённый не отображается)" autocomplete="new-password" />
+        </label>
+        <div class="row">
+          <button id="save-key" class="secondary" type="button">Сохранить ключ</button>
+          <button id="clear-key" class="secondary" type="button">Удалить ключ</button>
+          <span id="key-status" class="badge">Ключ не задан</span>
+        </div>
+
+        <label class="field">
+          <span>Модель</span>
+          <input id="model" list="model-options" type="text" placeholder="Например, gpt-4o-mini" autocomplete="off" />
+          <datalist id="model-options"></datalist>
+        </label>
+        <div class="row">
+          <button id="check-connection" class="secondary" type="button">Проверить подключение</button>
+          <span id="connection-status" class="badge">Не проверено</span>
+        </div>
+        <p class="hint">При проверке подключения загружается список моделей. Для изображений выберите vision-модель.</p>
+      </section>
+
+      <section class="card">
+        <h2>Сайты Moodle</h2>
+        <p class="hint">Расширение работает только на добавленных сайтах.</p>
+        <div class="row">
+          <input id="site-input" type="url" placeholder="https://moodle.example.com" autocomplete="off" />
+          <button id="add-site" class="secondary" type="button">Добавить</button>
+        </div>
+        <ul id="site-list" class="site-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Интерфейс</h2>
+        <label class="field">
+          <span>Графический режим</span>
+          <select id="ui-mode">
+            <option value="standard">Стандартный</option>
+            <option value="minimal">Минималистичный — кнопки видны при наведении</option>
+          </select>
+        </label>
+        <p class="hint">
+          В минималистичном режиме группа иконок проявляется при наведении курсора или фокусе.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Подстановка</h2>
+        <label class="checkbox">
+          <input id="auto-insert" type="checkbox" />
+          <span>Подставлять ответ автоматически</span>
+        </label>
+        <p class="hint">
+          По умолчанию выключено. Подстановка не отправляет тест и не нажимает «Проверить».
+        </p>
+      </section>
+
+      <div class="row">
+        <button id="save-settings" class="primary" type="button">Сохранить настройки</button>
+        <span id="save-status" class="badge">Не сохранено</span>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+    </main>
+
+    <script type="module" src="./options.ts"></script>
+  </body>
+</html>

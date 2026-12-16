@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Moodle Solver",
+  "version": "0.1.0",
+  "description": "Учебный помощник Moodle: рекомендованный ответ с кратким объяснением.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "scripting", "offscreen"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Moodle Solver",
+    "default_popup": "src/popup/index.html"
+  },
+  "options_page": "src/options/index.html"
+}
