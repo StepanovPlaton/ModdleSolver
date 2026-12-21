@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Moodle Solver",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Учебный помощник Moodle: рекомендованный ответ с кратким объяснением.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "scripting", "offscreen"],
