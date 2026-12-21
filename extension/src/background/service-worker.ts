@@ -1,7 +1,8 @@
 import { STORAGE_KEY_SETTINGS } from '../shared/constants';
+import { chatWithAccount, cancelAccountRequest } from '../shared/chatgpt';
 import { userMessage } from '../shared/errors';
 import { isBackgroundRequest, type BackgroundRequest } from '../shared/messaging';
-import { hasApiKey, loadSettings } from '../shared/settings';
+import { hasApiKey, loadSettings, selectedModel } from '../shared/settings';
 import type { ChatMessage } from '../shared/types';
 import { clearCachedResult, getCachedResult, setCachedResult } from './cache';
 import { getSolverConfig, resolveConfig } from './config';
@@ -14,13 +15,20 @@ const solverQueue = new SolveQueue({
   getConfig: getSolverConfig,
   runRequest: (question, config, requestId) =>
     runQuestionRequest(question, config, requestId, (currentConfig, messages, id) =>
-      callOffscreen<string>('api:chat', currentConfig, messages, id),
+      'accountId' in currentConfig
+        ? chatWithAccount(currentConfig, messages, id)
+        : callOffscreen<string>('api:chat', currentConfig, messages, id),
     ),
-  getCached: getCachedResult,
+  getCached: async key => {
+    const cached = await getCachedResult(key);
+    if (!cached) return null;
+    const { model, effort } = selectedModel(await loadSettings());
+    return cached.model === model && cached.effort === effort ? cached : null;
+  },
   setCached: setCachedResult,
   clearCached: clearCachedResult,
   cancelRequest: (requestId) => {
-    void cancelOffscreen(requestId);
+    if (!cancelAccountRequest(requestId)) void cancelOffscreen(requestId);
   },
   broadcast: (update, tabId) => {
     if (typeof tabId === 'number') {
@@ -36,8 +44,10 @@ async function handleBackgroundRequest(
   tabId?: number,
 ): Promise<unknown> {
   switch (message.type) {
-    case 'settings:snapshot':
-      return { settings: await loadSettings(), hasKey: await hasApiKey() };
+    case 'settings:snapshot': {
+      const settings = await loadSettings();
+      return { settings, hasKey: settings.authMode === 'api' && (await hasApiKey()) };
+    }
 
     case 'api:models': {
       const config = await resolveConfig({ apiKey: message.apiKey, baseUrl: message.baseUrl });

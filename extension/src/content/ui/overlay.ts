@@ -585,7 +585,7 @@ export class SolverOverlay {
       case 'canceled':
         return 'Запрос отменён. Открыть подробности';
       case 'unconfigured':
-        return 'Требуется настройка API. Открыть подробности';
+        return 'Требуется настройка. Открыть подробности';
     }
   }
 

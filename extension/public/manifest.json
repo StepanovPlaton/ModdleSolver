@@ -5,6 +5,7 @@
   "description": "Учебный помощник Moodle: рекомендованный ответ с кратким объяснением.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "scripting", "offscreen"],
+  "optional_permissions": ["nativeMessaging"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background/service-worker.js",

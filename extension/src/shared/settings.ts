@@ -1,9 +1,15 @@
 import { STORAGE_KEY_API_KEY, STORAGE_KEY_SETTINGS } from './constants';
+import { isEffort, type EffortSetting } from './effort';
 import { normalizeMoodleSite, normalizeApiBaseUrl } from './url';
 
 export type UiMode = 'standard' | 'minimal';
 
 export interface PublicSettings {
+  authMode: 'api' | 'chatgpt';
+  chatgptAccount: string;
+  chatgptModel: string;
+  chatgptEffort: EffortSetting;
+  apiEffort: EffortSetting;
   apiBaseUrl: string;
   model: string;
   moodleSites: string[];
@@ -12,6 +18,11 @@ export interface PublicSettings {
 }
 
 export const DEFAULT_SETTINGS: PublicSettings = {
+  authMode: 'api',
+  chatgptAccount: '',
+  chatgptModel: '',
+  chatgptEffort: 'auto',
+  apiEffort: 'auto',
   apiBaseUrl: '',
   model: '',
   moodleSites: [],
@@ -37,6 +48,11 @@ function normalizeSettings(raw: unknown): PublicSettings {
     ),
   );
   return {
+    authMode: value.authMode === 'chatgpt' ? 'chatgpt' : 'api',
+    chatgptAccount: typeof value.chatgptAccount === 'string' ? value.chatgptAccount.trim() : '',
+    chatgptModel: typeof value.chatgptModel === 'string' ? value.chatgptModel.trim() : '',
+    chatgptEffort: isEffort(value.chatgptEffort) ? value.chatgptEffort : 'auto',
+    apiEffort: isEffort(value.apiEffort) ? value.apiEffort : 'auto',
     apiBaseUrl: typeof value.apiBaseUrl === 'string' ? value.apiBaseUrl : '',
     model: typeof value.model === 'string' ? value.model.trim() : '',
     moodleSites: uniqueSites,
@@ -94,7 +110,19 @@ export async function hasApiKey(): Promise<boolean> {
   return (await getApiKey()).length > 0;
 }
 
+export function selectedModel(settings: PublicSettings) {
+  const account = settings.authMode === 'chatgpt';
+  const effort = account ? settings.chatgptEffort : settings.apiEffort;
+  return {
+    model: account ? settings.chatgptModel : settings.model,
+    ...(isEffort(effort) && { effort }),
+  };
+}
+
 export function isConfigured(settings: PublicSettings, apiKeyPresent: boolean): boolean {
+  if (settings.authMode === 'chatgpt') {
+    return Boolean(settings.chatgptAccount && settings.chatgptModel);
+  }
   if (!apiKeyPresent || !settings.apiBaseUrl.trim() || !settings.model.trim()) {
     return false;
   }

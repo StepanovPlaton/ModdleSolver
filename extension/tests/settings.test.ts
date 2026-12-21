@@ -28,6 +28,7 @@ describe('settings storage', () => {
     await saveSettings({ apiBaseUrl: 'https://api.example.com/v1', model: 'vision-model' });
     const saved = await saveSettings({ autoInsert: true });
     expect(saved).toEqual({
+      ...DEFAULT_SETTINGS,
       apiBaseUrl: 'https://api.example.com/v1',
       model: 'vision-model',
       moodleSites: [],
@@ -82,6 +83,7 @@ describe('settings storage', () => {
 
   it('reports whether the extension is configured', () => {
     const settings = {
+      ...DEFAULT_SETTINGS,
       apiBaseUrl: 'https://api.example.com/v1',
       model: 'm',
       moodleSites: [],

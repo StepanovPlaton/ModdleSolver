@@ -87,6 +87,83 @@ beforeEach(() => {
 });
 
 describe('options page', () => {
+  it('reloads the account catalog, filters effort by model and preserves the API preference', async () => {
+    const stub = mountPage({
+      ms_settings: { authMode: 'chatgpt', chatgptAccount: 'profile', chatgptModel: 'first',
+        chatgptEffort: 'max', apiEffort: 'low', model: 'gpt-5.4-mini' },
+    });
+    const native = await import('../src/shared/chatgpt');
+    vi.spyOn(native, 'requestNative')
+      .mockResolvedValueOnce({ accounts: [{ id: 'profile', label: 'Profile', signedIn: true }] })
+      .mockResolvedValueOnce({ models: [
+        { slug: 'first', display_name: 'First', efforts: ['low', 'max'], defaultEffort: 'low' },
+        { slug: 'second', display_name: 'Second', efforts: ['medium', 'high'] },
+      ] });
+    await import('../src/options/options');
+    await vi.waitFor(() => expect(select('model-picker').value).toBe('first'));
+    expect(select('effort').value).toBe('max');
+    expect(text('effort')).toContain('по умолчанию low');
+    select('model-picker').value = 'second';
+    select('model-picker').dispatchEvent(new Event('change'));
+    expect(select('effort').value).toBe('auto');
+    expect(Array.from(select('effort').options, opt => opt.value)).toEqual(['auto', 'medium', 'high']);
+    select('effort').value = 'high';
+    click('save-settings');
+    await vi.waitFor(() => expect(stub.storage.local.set).toHaveBeenCalledWith({
+      ms_settings: expect.objectContaining({ chatgptModel: 'second', chatgptEffort: 'high', apiEffort: 'low' }),
+    }));
+    select('auth-mode').value = 'api';
+    select('auth-mode').dispatchEvent(new Event('change'));
+    expect(select('effort').value).toBe('low');
+    expect(select('model-picker').value).toBe('gpt-5.4-mini');
+    select('model-picker').value = 'gpt-4.1';
+    select('model-picker').dispatchEvent(new Event('change'));
+    expect(select('effort').disabled).toBe(true);
+    expect(select('effort').value).toBe('auto');
+    select('model-picker').value = 'custom';
+    select('model-picker').dispatchEvent(new Event('change'));
+    expect(input('model').hidden).toBe(false);
+  });
+
+  it('signs in, loads plan models and signs out while retaining API settings', async () => {
+    const stub = mountPage({
+      ms_settings: { apiBaseUrl: 'https://other.example/v1', model: 'api-model' },
+      ms_api_key: 'secret',
+    });
+    const native = await import('../src/shared/chatgpt');
+    const profile = { id: 'opaque', label: 'test@example.com', signedIn: true };
+    const host = vi.spyOn(native, 'requestNative')
+      .mockResolvedValueOnce({ accounts: [] })
+      .mockResolvedValueOnce({ accountId: profile.id, accounts: [profile] })
+      .mockResolvedValueOnce({ models: [{ slug: 'plan-model', display_name: 'Plan' }] })
+      .mockResolvedValueOnce({ accounts: [{ ...profile, signedIn: false }] });
+    vi.stubGlobal('alert', vi.fn());
+    await import('../src/options/options');
+    await vi.waitFor(() => expect(input('model').value).toBe('api-model'));
+    select('auth-mode').value = 'chatgpt';
+    select('auth-mode').dispatchEvent(new Event('change'));
+    await vi.waitFor(() => expect(text('account-status')).toContain('Войдите'));
+    expect(document.getElementById('api-fields')?.hidden).toBe(true);
+    click('login');
+    await vi.waitFor(() => expect(input('model').value).toBe('plan-model'));
+    expect(select('account').value).toBe('opaque');
+    expect(JSON.stringify(host.mock.calls)).not.toContain('secret');
+    click('save-settings');
+    await vi.waitFor(() => expect(text('save-status')).toBe('Сохранено'));
+    expect(stub.storage.local.set.mock.calls.at(-1)?.[0].ms_settings).toMatchObject({
+      authMode: 'chatgpt', chatgptAccount: 'opaque', chatgptModel: 'plan-model',
+      apiBaseUrl: 'https://other.example/v1', model: 'api-model',
+    });
+    expect(JSON.stringify(stub.storage.local.set.mock.calls)).not.toContain('test@example.com');
+    click('logout');
+    await vi.waitFor(() => expect(text('account-status')).toContain('вышли'));
+    expect(stub.storage.local.set.mock.calls.at(-1)?.[0].ms_settings.chatgptAccount).toBe('');
+    select('auth-mode').value = 'api';
+    select('auth-mode').dispatchEvent(new Event('change'));
+    expect(input('model').value).toBe('api-model');
+    expect(text('key-status')).toBe('Ключ сохранён');
+  });
+
   it('loads saved settings and the saved key state', async () => {
     mountPage({
       ms_settings: {

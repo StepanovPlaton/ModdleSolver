@@ -1,3 +1,5 @@
+import type { Effort } from './effort';
+
 export type QuestionKind =
   | 'multichoice-single'
   | 'multichoice-multi'
@@ -88,14 +90,24 @@ export interface ValidatedModelAnswer {
 
 export interface SolveResult extends ValidatedModelAnswer {
   model: string;
+  effort?: Effort;
   createdAt: number;
   incompleteContext: boolean;
   warnings: string[];
 }
 
 export interface ApiConfig {
+  effort?: Effort;
   baseUrl: string;
   apiKey: string;
   model: string;
   timeoutMs: number;
 }
+
+export interface AccountConfig {
+  accountId: string;
+  model: string;
+  effort?: Effort;
+}
+
+export type SolverConfig = ApiConfig | AccountConfig;

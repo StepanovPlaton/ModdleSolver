@@ -1,8 +1,8 @@
 import { DEFAULT_TIMEOUT_MS } from '../shared/constants';
 import { ApiError } from '../shared/errors';
 import { hasOriginPermission } from '../shared/permissions';
-import { getApiKey, isConfigured, loadSettings } from '../shared/settings';
-import type { ApiConfig } from '../shared/types';
+import { getApiKey, isConfigured, loadSettings, selectedModel } from '../shared/settings';
+import type { ApiConfig, SolverConfig } from '../shared/types';
 import { normalizeApiBaseUrl, originOfUrl } from '../shared/url';
 
 export interface ConfigOverrides {
@@ -37,13 +37,20 @@ export async function resolveConfig(overrides: ConfigOverrides = {}): Promise<Ap
     baseUrl,
     apiKey,
     model: overrides.model?.trim() || settings.model,
+    ...(settings.apiEffort !== 'auto' && (!overrides.model || overrides.model === settings.model)
+      && { effort: settings.apiEffort }),
     timeoutMs: DEFAULT_TIMEOUT_MS,
   };
 }
 
 /** Returns null when the extension is not configured yet. */
-export async function getSolverConfig(): Promise<ApiConfig | null> {
+export async function getSolverConfig(): Promise<SolverConfig | null> {
   const settings = await loadSettings();
+  if (settings.authMode === 'chatgpt') {
+    return isConfigured(settings, false)
+      ? { accountId: settings.chatgptAccount, ...selectedModel(settings) }
+      : null;
+  }
   const apiKey = await getApiKey();
   if (!isConfigured(settings, Boolean(apiKey))) {
     return null;

@@ -1,5 +1,5 @@
 import type { SettingsSnapshotResponse } from '../shared/messaging';
-import { hasApiKey, isConfigured, loadSettings } from '../shared/settings';
+import { hasApiKey, isConfigured, loadSettings, selectedModel } from '../shared/settings';
 
 function byId<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -46,8 +46,10 @@ async function initialize(): Promise<void> {
     statusBox.className = 'state warn';
   }
 
-  modelBox.textContent = settings.model || 'не выбрана';
-  if (!keyPresent) {
+  const { model, effort } = selectedModel(settings);
+  const prefix = settings.authMode === 'chatgpt' ? 'ChatGPT · ' : '';
+  modelBox.textContent = prefix + (model || 'не выбрана') + (effort ? ' · ' + effort : '');
+  if (settings.authMode !== 'chatgpt' && !keyPresent) {
     modelBox.textContent = `${modelBox.textContent} (нет ключа)`;
   }
 
