@@ -16,39 +16,74 @@
       </header>
 
       <section class="card">
-        <h2>API</h2>
-        <p class="hint">OpenAI-совместимый API. Ключ хранится локально и не синхронизируется.</p>
-
+        <h2>Подключение</h2>
         <label class="field">
-          <span>Базовый URL API</span>
-          <input id="api-base-url" type="url" placeholder="https://api.openai.com/v1" autocomplete="off" />
+          <span>Способ входа</span>
+          <select id="auth-mode">
+            <option value="api">Ключ API</option>
+            <option value="chatgpt">Аккаунт OpenAI (ChatGPT)</option>
+          </select>
         </label>
-        <div class="row">
-          <button id="grant-api-access" class="secondary" type="button">Разрешить доступ к API</button>
-          <span id="api-permission-status" class="badge">Доступ к API: не задан</span>
+        <div id="account-fields" hidden>
+          <p class="hint">Для входа нужен локальный модуль Windows. Один раз запустите <code>native\install.cmd</code> из папки расширения. Требуется Node.js 22 или новее.</p>
+          <label class="field">
+            <span>Аккаунт ChatGPT</span>
+            <select id="account"><option value="">Добавить аккаунт</option></select>
+          </label>
+          <div class="row">
+            <button type="button" class="primary" id="login" data-oai-siwc-button>Продолжить с ChatGPT</button>
+            <button type="button" class="secondary" id="cancel-login" hidden>Отменить вход</button>
+            <button type="button" class="secondary" id="logout" disabled>Выйти</button>
+          </div>
+          <p class="hint">Запросы расходуют лимит вашего плана ChatGPT или кредиты.
+            <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Управление лимитами</a>
+          </p>
+          <p id="account-status" role="status"></p>
         </div>
-        <p class="hint">Без разрешения на домен API запросы к модели невозможны.</p>
+        <div id="api-fields">
+          <p class="hint">OpenAI-совместимый API. Ключ хранится локально и не синхронизируется.</p>
 
-        <label class="field">
-          <span>Ключ API</span>
-          <input id="api-key" type="password" placeholder="Вставьте ключ (сохранённый не отображается)" autocomplete="new-password" />
-        </label>
-        <div class="row">
-          <button id="save-key" class="secondary" type="button">Сохранить ключ</button>
-          <button id="clear-key" class="secondary" type="button">Удалить ключ</button>
-          <span id="key-status" class="badge">Ключ не задан</span>
+          <label class="field">
+            <span>Базовый URL API</span>
+            <input id="api-base-url" type="url" placeholder="https://api.openai.com/v1" autocomplete="off" />
+          </label>
+          <div class="row">
+            <button id="grant-api-access" class="secondary" type="button">Разрешить доступ к API</button>
+            <span id="api-permission-status" class="badge">Доступ к API: не задан</span>
+          </div>
+          <p class="hint">Без разрешения на домен API запросы к модели невозможны.</p>
+
+          <label class="field">
+            <span>Ключ API</span>
+            <input id="api-key" type="password" placeholder="Вставьте ключ (сохранённый не отображается)" autocomplete="new-password" />
+          </label>
+          <div class="row">
+            <button id="save-key" class="secondary" type="button">Сохранить ключ</button>
+            <button id="clear-key" class="secondary" type="button">Удалить ключ</button>
+            <span id="key-status" class="badge">Ключ не задан</span>
+          </div>
         </div>
 
         <label class="field">
           <span>Модель</span>
-          <input id="model" list="model-options" type="text" placeholder="Например, gpt-4o-mini" autocomplete="off" />
-          <datalist id="model-options"></datalist>
+          <select id="model-picker">
+            <option value="" disabled>Выберите модель</option>
+            <optgroup id="model-options" label="Модели"></optgroup>
+            <option value="custom">Ввести ID вручную</option>
+          </select>
         </label>
+        <input id="model" type="text" aria-label="ID модели" placeholder="Введите ID модели" autocomplete="off" hidden />
+        <p class="hint" id="model-hint"></p>
+        <label class="field">
+          <span>Глубина рассуждения (effort)</span>
+          <select id="effort"></select>
+        </label>
+        <p class="hint" id="effort-hint"></p>
         <div class="row">
           <button id="check-connection" class="secondary" type="button">Проверить подключение</button>
           <span id="connection-status" class="badge">Не проверено</span>
         </div>
-        <p class="hint">При проверке подключения загружается список моделей. Для изображений выберите vision-модель.</p>
+        <p class="hint">Проверка подключения обновляет список моделей. Для вопросов с картинками выберите модель с поддержкой изображений.</p>
       </section>
 
       <section class="card">

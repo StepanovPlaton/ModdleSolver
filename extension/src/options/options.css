@@ -147,6 +147,15 @@ button:disabled {
   font-size: 13px;
 }
 
+.hint a {
+  color: var(--accent);
+}
+
+#account-status {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+
 .badge {
   margin-left: auto;
   padding: 4px 10px;

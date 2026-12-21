@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { runQuestionRequest } from '../src/background/solver-request';
 import { ModelValidationError } from '../src/shared/errors';
-import type { ApiConfig, ChatMessage } from '../src/shared/types';
+import type { SolverConfig, ChatMessage } from '../src/shared/types';
 import { makeQuestion } from './helpers/questions';
 
-const config: ApiConfig = {
+const config: SolverConfig = {
   baseUrl: 'https://api.example.com/v1',
   apiKey: 'key',
   model: 'vision-model',
@@ -43,7 +43,7 @@ describe('runQuestionRequest', () => {
   it('repairs an invalid response exactly once', async () => {
     const question = makeQuestion({ kind: 'multichoice-single' });
     const chat = vi
-      .fn<(config: ApiConfig, messages: ChatMessage[], requestId: string) => Promise<string>>()
+      .fn<(config: SolverConfig, messages: ChatMessage[], requestId: string) => Promise<string>>()
       .mockResolvedValueOnce(invalid)
       .mockResolvedValueOnce(valid);
 

@@ -1,6 +1,6 @@
 import { userMessage } from '../shared/errors';
 import type { SolveBroadcast } from '../shared/messaging';
-import type { ApiConfig, ExtractedQuestion, SolveResult } from '../shared/types';
+import type { SolverConfig, ExtractedQuestion, SolveResult } from '../shared/types';
 
 export const MAX_CONCURRENT_SOLVES = 3;
 
@@ -12,8 +12,8 @@ export interface SolveJob {
 }
 
 export interface SolverDependencies {
-  getConfig: () => Promise<ApiConfig | null>;
-  runRequest: (question: ExtractedQuestion, config: ApiConfig, requestId: string) => Promise<SolveResult>;
+  getConfig: () => Promise<SolverConfig | null>;
+  runRequest: (question: ExtractedQuestion, config: SolverConfig, requestId: string) => Promise<SolveResult>;
   getCached: (questionKey: string) => Promise<SolveResult | null>;
   setCached: (questionKey: string, result: SolveResult) => Promise<void>;
   clearCached: (questionKey: string) => Promise<void>;
@@ -158,7 +158,7 @@ export class SolveQueue {
           job,
           'error',
           undefined,
-          'Требуется настройка API. Укажите базовый URL, ключ и модель в настройках расширения.',
+          'Требуется настройка. Войдите через ChatGPT или настройте API и выберите модель.',
         );
         return;
       }

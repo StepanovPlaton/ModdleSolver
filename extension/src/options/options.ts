@@ -1,3 +1,5 @@
+import { cancelAccountRequest, requestNative, type Account } from '../shared/chatgpt';
+import { effortOptions, isEffort, type ModelOption } from '../shared/effort';
 import {
   originPattern,
   removeOriginPermission,
@@ -6,6 +8,7 @@ import {
 import {
   addMoodleSite,
   clearApiKey,
+  DEFAULT_SETTINGS,
   hasApiKey,
   loadSettings,
   removeMoodleSite,
@@ -33,11 +36,22 @@ function byId<T extends HTMLElement>(id: string): T {
   return element as T;
 }
 
+const authMode = byId<HTMLSelectElement>('auth-mode');
+const account = byId<HTMLSelectElement>('account');
+const login = byId<HTMLButtonElement>('login');
+const cancelLogin = byId<HTMLButtonElement>('cancel-login');
+const logout = byId<HTMLButtonElement>('logout');
+const check = byId<HTMLButtonElement>('check-connection');
+const accountStatus = byId<HTMLParagraphElement>('account-status');
 const baseUrlInput = byId<HTMLInputElement>('api-base-url');
 const keyInput = byId<HTMLInputElement>('api-key');
 const keyStatus = byId<HTMLSpanElement>('key-status');
 const modelInput = byId<HTMLInputElement>('model');
-const modelOptions = byId<HTMLDataListElement>('model-options');
+const modelPicker = byId<HTMLSelectElement>('model-picker');
+const modelOptions = byId<HTMLOptGroupElement>('model-options');
+const effortInput = byId<HTMLSelectElement>('effort');
+const modelHint = byId<HTMLParagraphElement>('model-hint');
+const effortHint = byId<HTMLParagraphElement>('effort-hint');
 const siteInput = byId<HTMLInputElement>('site-input');
 const siteList = byId<HTMLUListElement>('site-list');
 const autoInsertInput = byId<HTMLInputElement>('auto-insert');
@@ -47,13 +61,20 @@ const connectionStatus = byId<HTMLSpanElement>('connection-status');
 const saveStatus = byId<HTMLSpanElement>('save-status');
 const statusBox = byId<HTMLDivElement>('status');
 
-let currentSettings: PublicSettings = {
-  apiBaseUrl: '',
-  model: '',
-  moodleSites: [],
-  autoInsert: false,
-  uiMode: 'standard',
-};
+let currentSettings: PublicSettings = DEFAULT_SETTINGS;
+const usingChatGPT = () => authMode.value === 'chatgpt';
+let accounts: Account[] = [];
+let apiModel = '';
+let accountModel = '';
+let apiEffort = 'auto';
+let accountEffort = 'auto';
+let catalog: ModelOption[] = [];
+const apiSuggestions = [
+  'gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.1-sol',
+  'gpt-6-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini',
+  'gpt-5.4-nano', 'gpt-5.2', 'gpt-5-mini', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o-mini',
+].map(slug => ({ slug, display_name: slug }));
+const signedIn = () => accounts.some(item => item.id === account.value && item.signedIn);
 
 function setStatus(text: string, kind: 'ok' | 'error' | 'info' = 'info'): void {
   statusBox.textContent = text;
@@ -128,13 +149,19 @@ async function refresh(): Promise<void> {
   currentSettings = await loadSettings();
   renderKeyStatus(await hasApiKey());
   baseUrlInput.value = currentSettings.apiBaseUrl;
-  modelInput.value = currentSettings.model;
+  authMode.value = currentSettings.authMode;
+  apiModel = currentSettings.model;
+  accountModel = currentSettings.chatgptModel;
+  apiEffort = currentSettings.apiEffort;
+  accountEffort = currentSettings.chatgptEffort;
+  renderMode();
   autoInsertInput.checked = currentSettings.autoInsert;
   uiModeInput.value = currentSettings.uiMode;
   renderSites();
   setBadge(saveStatus, 'Сохранено');
   setBadge(connectionStatus, 'Не проверено');
-  await refreshApiPermissionBadge();
+  if (usingChatGPT()) await accountAction('accounts');
+  else await refreshApiPermissionBadge();
 }
 
 function normalizedBaseUrlOrThrow(): string | null {
@@ -219,13 +246,32 @@ async function grantApiAccess(): Promise<void> {
   }
 }
 
-function populateModels(models: string[]): void {
-  modelOptions.replaceChildren();
-  for (const id of models) {
-    const option = document.createElement('option');
-    option.value = id;
-    modelOptions.append(option);
-  }
+function renderEffort(preferred: string): void {
+  const slug = modelInput.value.trim();
+  const model = catalog.find(item => item.slug === slug) ?? { slug, display_name: slug };
+  const levels = slug ? effortOptions(model, usingChatGPT()) : [];
+  const auto = model.defaultEffort ? `Авто (по умолчанию ${model.defaultEffort})` : 'Авто';
+  effortInput.replaceChildren(new Option(auto, 'auto'), ...levels.map(level => new Option(level, level)));
+  effortInput.value = levels.some(level => level === preferred) ? preferred : 'auto';
+  effortInput.disabled = !levels.length;
+  effortHint.textContent = !slug ? 'Сначала выберите модель.'
+    : !levels.length ? 'Модель не поддерживает настройку effort.'
+    : 'Чем выше уровень, тем дольше может занять ответ и тем больше токенов он может потребовать. «Авто» оставляет настройку модели по умолчанию.';
+}
+
+function populateModels(models: ModelOption[], preferred = effortInput.value): void {
+  catalog = models;
+  const suggestions = models === apiSuggestions;
+  modelOptions.label = suggestions ? 'Примеры OpenAI' : `Модели провайдера (${models.length})`;
+  modelOptions.hidden = models.length === 0;
+  modelOptions.replaceChildren(...models.map(m => new Option(m.display_name, m.slug)));
+  const current = modelInput.value.trim();
+  const custom = Boolean(current && !models.some(m => m.slug === current));
+  modelPicker.value = custom ? 'custom' : current;
+  modelInput.hidden = !custom;
+  modelHint.textContent = suggestions ? 'Доступ зависит от ключа. Проверьте подключение, чтобы получить список провайдера.'
+    : usingChatGPT() ? 'Доступ к моделям определяется вашим аккаунтом ChatGPT.' : '';
+  renderEffort(preferred);
 }
 
 async function syncContentScripts(): Promise<void> {
@@ -261,7 +307,97 @@ async function deleteKey(): Promise<void> {
   setStatus('Ключ удалён.', 'ok');
 }
 
+function renderMode(): void {
+  byId('account-fields').hidden = !usingChatGPT();
+  byId('api-fields').hidden = usingChatGPT();
+  modelInput.value = usingChatGPT() ? accountModel : apiModel;
+  populateModels(usingChatGPT() ? [] : apiSuggestions, usingChatGPT() ? accountEffort : apiEffort);
+  setStatus('');
+}
+
+function renderAccounts(items: Account[], selected: string): void {
+  accounts = items;
+  account.replaceChildren(...items.map(item =>
+    new Option(item.label + (item.signedIn ? '' : ' (нужен вход)'), item.id)),
+    new Option('Добавить аккаунт', ''));
+  account.value = items.some(item => item.id === selected) ? selected : items[0]?.id ?? '';
+}
+
+async function loadAccountModels(): Promise<void> {
+  if (!signedIn()) throw new Error('Войдите в ChatGPT и разрешите использование плана.');
+  const { models = [] } = await requestNative({ type: 'models', accountId: account.value });
+  if (!modelInput.value.trim()) {
+    modelInput.value = models[0]?.slug ?? '';
+    markUnsaved();
+  }
+  const previous = effortInput.value;
+  populateModels(models);
+  if (previous !== effortInput.value) markUnsaved();
+  setBadge(connectionStatus, `Получено моделей — ${models.length}`, 'ok');
+  accountStatus.textContent = currentSettings.authMode === 'chatgpt' &&
+    currentSettings.chatgptAccount === account.value ? 'Вход выполнен.' : 'Чтобы использовать аккаунт, сохраните настройки.';
+}
+
+async function accountAction(action: 'accounts' | 'login' | 'logout' | 'models'): Promise<void> {
+  authMode.disabled = login.disabled = logout.disabled = account.disabled = check.disabled = modelPicker.disabled = true;
+  byId<HTMLButtonElement>('save-settings').disabled = true;
+  const selected = account.value || (action === 'accounts' ? currentSettings.chatgptAccount : '');
+  accountStatus.textContent = action === 'login' ? 'Завершите вход в новой вкладке…' : 'Проверяю…';
+  setBadge(connectionStatus, 'Не проверено');
+  try {
+    const permission: chrome.permissions.Permissions = { permissions: ['nativeMessaging'] };
+    const granted = action === 'accounts'
+      ? await chrome.permissions.contains(permission)
+      : await chrome.permissions.request(permission);
+    if (!granted) {
+      accountStatus.textContent = 'Нажмите «Продолжить с ChatGPT» и разрешите доступ к локальному модулю.';
+      return;
+    }
+    if (action === 'models') {
+      if (!accounts.length) {
+        const reply = await requestNative({ type: 'accounts' });
+        renderAccounts(reply.accounts ?? [], currentSettings.chatgptAccount);
+      }
+      await loadAccountModels();
+      return;
+    }
+    cancelLogin.hidden = action !== 'login';
+    const reply = await requestNative(
+      action === 'accounts' ? { type: action } : { type: action, accountId: selected },
+      action === 'login' ? 'login' : undefined,
+    );
+    cancelLogin.hidden = true;
+    renderAccounts(reply.accounts ?? [], reply.accountId ?? selected);
+    if (action === 'login') {
+      markUnsaved();
+      if (!(await chrome.storage.local.get('ms_plan_notice')).ms_plan_notice) {
+        window.alert('Moodle Solver будет использовать лимиты вашего плана ChatGPT или кредиты. Управлять расходами можно в настройках ChatGPT.');
+        await chrome.storage.local.set({ ms_plan_notice: true });
+      }
+      await loadAccountModels();
+    } else if (action === 'logout') {
+      if (currentSettings.chatgptAccount === selected) {
+        currentSettings = await saveSettings({ chatgptAccount: '' });
+      }
+      populateModels([]);
+      accountStatus.textContent = reply.warning ?? 'Вы вышли из ChatGPT.';
+    } else {
+      accountStatus.textContent = signedIn() ? 'Вход выполнен.' : 'Войдите в ChatGPT.';
+      if (signedIn()) await loadAccountModels();
+    }
+  } catch (error) {
+    setBadge(connectionStatus, 'Нет подключения', 'error');
+    accountStatus.textContent = error instanceof Error ? error.message : 'Не удалось подключиться к ChatGPT.';
+  } finally {
+    cancelLogin.hidden = true;
+    authMode.disabled = login.disabled = account.disabled = check.disabled = modelPicker.disabled = false;
+    byId<HTMLButtonElement>('save-settings').disabled = false;
+    logout.disabled = !signedIn();
+  }
+}
+
 async function checkConnection(): Promise<void> {
+  if (usingChatGPT()) return accountAction('models');
   let normalizedBase: string;
   try {
     const value = normalizedBaseUrlOrThrow();
@@ -295,7 +431,7 @@ async function checkConnection(): Promise<void> {
       setStatus(reply?.error ?? 'Подключение не работает.', 'error');
       return;
     }
-    populateModels(reply.models ?? []);
+    populateModels((reply.models ?? []).map(slug => ({ slug, display_name: slug })));
     setBadge(connectionStatus, 'Подключение работает', 'ok');
   } catch (error) {
     setBadge(connectionStatus, 'Не удалось подключиться', 'error');
@@ -344,25 +480,42 @@ async function removeSite(origin: string): Promise<void> {
 }
 
 async function saveAll(): Promise<void> {
+  if (usingChatGPT() && (!signedIn() || !modelInput.value.trim())) {
+    setBadge(saveStatus, 'Нужны вход и модель', 'error');
+    setStatus('Войдите в ChatGPT и выберите модель.', 'error');
+    return;
+  }
   let normalizedBase: string;
   try {
-    normalizedBase = normalizedBaseUrlOrThrow() ?? '';
+    normalizedBase = usingChatGPT() ? currentSettings.apiBaseUrl : normalizedBaseUrlOrThrow() ?? '';
   } catch (error) {
     setBadge(saveStatus, 'Ошибка', 'error');
     setStatus(error instanceof Error ? error.message : 'Некорректный URL.', 'error');
     return;
   }
 
+  const effort = isEffort(effortInput.value) ? effortInput.value : 'auto';
   currentSettings = await saveSettings({
+    authMode: usingChatGPT() ? 'chatgpt' : 'api',
+    chatgptAccount: usingChatGPT() ? account.value : currentSettings.chatgptAccount,
+    chatgptModel: usingChatGPT() ? modelInput.value.trim() : currentSettings.chatgptModel,
+    chatgptEffort: usingChatGPT() ? effort : currentSettings.chatgptEffort,
+    apiEffort: usingChatGPT() ? currentSettings.apiEffort : effort,
     apiBaseUrl: normalizedBase,
-    model: modelInput.value.trim(),
+    model: usingChatGPT() ? currentSettings.model : modelInput.value.trim(),
     autoInsert: autoInsertInput.checked,
     uiMode: uiModeInput.value === 'minimal' ? 'minimal' : 'standard',
     moodleSites: currentSettings.moodleSites,
   });
   baseUrlInput.value = currentSettings.apiBaseUrl;
-  modelInput.value = currentSettings.model;
+  modelInput.value = usingChatGPT() ? currentSettings.chatgptModel : currentSettings.model;
   await syncContentScripts();
+  if (usingChatGPT()) {
+    setBadge(saveStatus, 'Сохранено', 'ok');
+    accountStatus.textContent = 'Используется план ChatGPT.';
+    setStatus('');
+    return;
+  }
   const permission = await refreshApiPermissionBadge();
   if (currentSettings.apiBaseUrl && permission === false) {
     setBadge(saveStatus, 'Сохранено, нужен доступ к API', 'error');
@@ -399,15 +552,54 @@ const markUnsaved = (): void => {
   setBadge(saveStatus, 'Не сохранено');
   setBadge(connectionStatus, 'Не проверено');
 };
-baseUrlInput.addEventListener('input', markUnsaved);
-modelInput.addEventListener('input', markUnsaved);
+authMode.addEventListener('change', () => {
+  if (usingChatGPT()) {
+    apiModel = modelInput.value;
+    apiEffort = effortInput.value;
+  } else {
+    accountModel = modelInput.value;
+    accountEffort = effortInput.value;
+  }
+  renderMode();
+  markUnsaved();
+  if (usingChatGPT()) void accountAction('accounts');
+  else void refreshApiPermissionBadge();
+});
+login.addEventListener('click', () => void accountAction('login'));
+cancelLogin.addEventListener('click', () => cancelAccountRequest('login'));
+logout.addEventListener('click', () => void accountAction('logout'));
+account.addEventListener('change', () => {
+  modelInput.value = '';
+  populateModels([]);
+  markUnsaved();
+  logout.disabled = !signedIn();
+  if (signedIn()) void accountAction('models');
+  else accountStatus.textContent = 'Войдите в ChatGPT.';
+});
+baseUrlInput.addEventListener('input', () => {
+  if (catalog !== apiSuggestions) populateModels(apiSuggestions);
+  markUnsaved();
+});
+modelPicker.addEventListener('change', () => {
+  const custom = modelPicker.value === 'custom';
+  modelInput.hidden = !custom;
+  modelInput.value = custom ? '' : modelPicker.value;
+  if (custom) modelInput.focus();
+  renderEffort(effortInput.value);
+  markUnsaved();
+});
+modelInput.addEventListener('input', () => {
+  renderEffort(effortInput.value);
+  markUnsaved();
+});
+effortInput.addEventListener('change', markUnsaved);
 autoInsertInput.addEventListener('change', markUnsaved);
 uiModeInput.addEventListener('change', markUnsaved);
 baseUrlInput.addEventListener('change', () => {
   void refreshApiPermissionBadge();
 });
 window.addEventListener('focus', () => {
-  void refreshApiPermissionBadge();
+  if (!usingChatGPT()) void refreshApiPermissionBadge();
 });
 
 siteList.addEventListener('click', (event) => {

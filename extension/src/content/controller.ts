@@ -128,7 +128,7 @@ export class SolverController {
           state: this.configured ? 'queued' : 'unconfigured',
           error: this.configured
             ? undefined
-            : 'Требуется настройка API. Укажите базовый URL, ключ и модель в настройках расширения.',
+            : 'Требуется настройка. Войдите через ChatGPT или настройте API и выберите модель.',
           generation: 0,
         });
         newKeys.push(key);
@@ -253,7 +253,7 @@ export class SolverController {
       if (!this.configured) {
         state.state = 'unconfigured';
         state.error =
-          'Требуется настройка API. Укажите базовый URL, ключ и модель в настройках расширения.';
+          'Требуется настройка. Войдите через ChatGPT или настройте API и выберите модель.';
         this.overlay?.setState(key, { state: 'unconfigured', error: state.error });
         return;
       }

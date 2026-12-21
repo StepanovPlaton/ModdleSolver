@@ -1,15 +1,15 @@
 import { ModelValidationError } from '../shared/errors';
 import { buildRepairMessages, buildSolveMessages } from '../shared/prompts';
-import type { ApiConfig, ChatMessage, ExtractedQuestion, SolveResult } from '../shared/types';
+import type { SolverConfig, ChatMessage, ExtractedQuestion, SolveResult } from '../shared/types';
 import { parseAndValidate } from '../shared/validate';
 
 export interface SolverChat {
-  (config: ApiConfig, messages: ChatMessage[], requestId: string): Promise<string>;
+  (config: SolverConfig, messages: ChatMessage[], requestId: string): Promise<string>;
 }
 
 export async function runQuestionRequest(
   question: ExtractedQuestion,
-  config: ApiConfig,
+  config: SolverConfig,
   requestId: string,
   chat: SolverChat,
 ): Promise<SolveResult> {
@@ -29,6 +29,7 @@ export async function runQuestionRequest(
   return {
     ...validated.value,
     model: config.model,
+    effort: config.effort,
     createdAt: Date.now(),
     incompleteContext: question.incompleteContext,
     warnings: [...question.warnings],

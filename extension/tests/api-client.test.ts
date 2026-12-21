@@ -84,6 +84,23 @@ describe('listModelsRequest', () => {
 });
 
 describe('chatRequest', () => {
+  it('uses Chat Completions effort and avoids incompatible sampling settings', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return jsonResponse({ choices: [{ message: { content: 'answer' } }] });
+    });
+    const messages = [{ role: 'user' as const, content: 'test' }];
+    await chatRequest({ ...config, model: 'gpt-6.2-sol', effort: 'high' }, messages);
+    await chatRequest({ ...config, model: 'gpt-5.4-mini' }, messages);
+    await chatRequest(config, messages);
+    expect(bodies[0]).toHaveProperty('reasoning_effort', 'high');
+    expect(bodies[0]).not.toHaveProperty('temperature');
+    expect(bodies[1]).not.toHaveProperty('reasoning_effort');
+    expect(bodies[1]).not.toHaveProperty('temperature');
+    expect(bodies[2]).toHaveProperty('temperature', 0.2);
+  });
+
   it('posts model and messages and returns text content', async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse({ choices: [{ message: { content: '{"ok":true}' } }] }));

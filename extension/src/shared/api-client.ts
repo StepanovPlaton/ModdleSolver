@@ -124,7 +124,8 @@ export async function chatRequest(
     body: JSON.stringify({
       model: config.model,
       messages,
-      temperature: 0.2,
+      ...(config.effort && { reasoning_effort: config.effort }),
+      ...(!config.effort && !/^(?:gpt-[56]|o[134](?:-|$))/i.test(config.model) && { temperature: 0.2 }),
       stream: false,
     }),
     signal,
